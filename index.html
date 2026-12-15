@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Day-1-to-365 Success Twin: concept prototype</title>
+<meta name="claude:search" content="Interactive concept prototype of a customer lifecycle simulation for a security vendor's Customer Success and Professional Services teams. Walks through pre-go-live testing, drift detection, failure replay with saved regression tests, quarterly value readouts, and a path to production. Uses synthetic data only. Also called a digital twin or onboarding simulator.">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Serif:wght@500;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f3f5f8;--card:#fff;--ink:#14223a;--mute:#566377;--line:#d8dee8;--acc:#0b6e72;--accbg:#e1f2f2;--ok:#17703f;--okbg:#e2f3e9;--warn:#9a5b00;--warnbg:#fdf0d9;--bad:#a8261c;--badbg:#fbe5e2;color-scheme:light;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1826;--card:#172336;--ink:#e6ecf5;--mute:#9aa8bd;--line:#2b3a52;--acc:#52c3c7;--accbg:#143538;--ok:#5fd08e;--okbg:#14301f;--warn:#f0b24f;--warnbg:#3a2a10;--bad:#ff8d82;--badbg:#3d1a17;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0f1826;--card:#172336;--ink:#e6ecf5;--mute:#9aa8bd;--line:#2b3a52;--acc:#52c3c7;--accbg:#143538;--ok:#5fd08e;--okbg:#14301f;--warn:#f0b24f;--warnbg:#3a2a10;--bad:#ff8d82;--badbg:#3d1a17;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 15px/1.55 "IBM Plex Sans",system-ui,sans-serif}
+main{max-width:980px;margin:0 auto;padding:20px 16px 48px}
+h1{font:600 26px/1.2 "IBM Plex Serif",Georgia,serif;margin:0 0 6px}
+h2{font:600 19px/1.3 "IBM Plex Serif",Georgia,serif;margin:0 0 6px}
+p{margin:0 0 10px}.mute{color:var(--mute)}.small{font-size:13px}
+.note{background:var(--warnbg);color:var(--warn);border-radius:8px;padding:8px 12px;font-size:13px;margin:10px 0 18px}
+.rail{display:flex;gap:0;margin:6px 0 18px;overflow-x:auto;border-bottom:2px solid var(--line)}
+.rail button{flex:1 0 150px;text-align:left;background:none;border:0;border-bottom:4px solid transparent;margin-bottom:-2px;padding:10px 12px;color:var(--mute);font:inherit;cursor:pointer}
+.rail button b{display:block;color:var(--ink);font-weight:600}
+.rail button[aria-selected="true"]{border-bottom-color:var(--acc)}
+.rail button[aria-selected="true"] b{color:var(--acc)}
+button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-bottom:12px}
+.row{display:flex;gap:12px;align-items:flex-start;justify-content:space-between;flex-wrap:wrap}
+.tag{display:inline-block;border-radius:999px;padding:1px 10px;font-size:12px;font-weight:500}
+.high{background:var(--badbg);color:var(--bad)}.med{background:var(--warnbg);color:var(--warn)}.done{background:var(--okbg);color:var(--ok)}
+.btn{background:var(--acc);color:var(--card);border:0;border-radius:8px;padding:8px 14px;font:500 14px "IBM Plex Sans",sans-serif;cursor:pointer}
+.btn.ghost{background:none;color:var(--acc);border:1px solid var(--acc)}
+.btn:disabled{opacity:.5;cursor:default}
+.meter{height:12px;border-radius:6px;background:var(--line);overflow:hidden;margin:6px 0}
+.meter i{display:block;height:100%;background:var(--acc);transition:width .4s}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+.big{font:600 28px/1.1 "IBM Plex Serif",Georgia,serif}
+.tw{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:14px}th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+ol.steps{margin:8px 0 0;padding-left:20px}ol.steps li{margin-bottom:4px;color:var(--mute)}ol.steps li.on{color:var(--ink);font-weight:500}
+.draft{border-left:4px solid var(--acc);background:var(--accbg);padding:10px 12px;border-radius:0 8px 8px 0;margin-top:10px;font-size:14px}
+@media (prefers-reduced-motion:reduce){.meter i{transition:none}}
+</style>
+</head>
+<body>
+<main>
+<h1>Day-1-to-365 Success Twin</h1>
+<p class="mute">A concept for how Customer Success and Professional Services could share one timeline, from the first test before go-live to the quarterly value readout.</p>
+<div class="note"><b>Concept prototype.</b> Every customer, number and result here is synthetic. Nothing connects to a real environment, and this is not a Skyhigh Security product or affiliated with it.</div>
+<div class="rail" role="tablist" id="rail"></div>
+<section id="view" aria-live="polite"></section>
+</main>
+<script>
+var S={fix:[false,false,false,false],drift:false,replay:-1,saved:false,assump:false,tab:0};
+var tabs=[["Before go-live","Day 1 to 15"],["After launch","Day 16 to 365"],["When it breaks","Any day"],["Every quarter","Value readout"],["Path to production","What it would take"]];
+var conf=[["Branch VPN rule blocks the payroll app’s sign-in","high","Add the payroll domain to the split-tunnel exception for branch users."],
+["14 unsanctioned file-sharing apps are not yet controlled","med","Set 14 apps to monitor-only first, then block after a two-week review."],
+["Data-loss rule for customer records overlaps an HR export policy","med","Narrow the customer-records rule to exclude the approved HR export path."],
+["The Contractors group inherits the executive web policy","high","Create a contractor policy with the same web filtering and fewer file permissions."]];
+function h(t){return t}
+function rail(){var r=document.getElementById("rail");r.innerHTML="";tabs.forEach(function(t,i){var b=document.createElement("button");b.setAttribute("role","tab");b.setAttribute("aria-selected",i===S.tab);b.innerHTML="<b>"+t[0]+"</b><span class=small>"+t[1]+"</span>";b.onclick=function(){S.tab=i;draw()};r.appendChild(b)})}
+function health(){var cs=S.drift?84:58;var v=[["Adoption",72,35],["Configuration stability",cs,25],["Executive engagement",65,20],["Support friction",80,20]];var s=0;v.forEach(function(x){s+=x[1]*x[2]/100});return{v:v,s:Math.round(s)}}
+function t0(){var n=S.fix.filter(Boolean).length,rd=40+n*15;
+var o="<h2>Test fixes before a live user is routed</h2><p class=mute>Meridian Retail (synthetic) shares a snapshot of its policies and groups. The twin finds conflicts, and an engineer reviews each fix in a sandbox before anything changes in production.</p><div class=card><div class=row><b>Go-live readiness (illustrative)</b><b>"+rd+"%</b></div><div class=meter><i style='width:"+rd+"%'></i></div><p class='small mute'>Each fix tested in the sandbox moves readiness up. Fix scripts are drafts for a person to review.</p></div>";
+conf.forEach(function(c,i){o+="<div class=card><div class=row><div><span class='tag "+c[1]+"'>"+(c[1]=="high"?"High risk":"Medium risk")+"</span><p style='margin:6px 0 4px'><b>"+c[0]+"</b></p><p class='small mute'>Proposed fix: "+c[2]+"</p></div>"+(S.fix[i]?"<span class='tag done'>Tested in sandbox</span>":"<button class=btn data-f='"+i+"'>Test fix in sandbox</button>")+"</div></div>"});
+if(n==4)o+="<div class=draft>All four conflicts are cleared in the sandbox. The customer’s first view is a risk report with fixes already tested, not an engineering project.</div>";return o}
+function t1(){var hd=health();var o="<h2>Catch drift before it becomes a ticket</h2><p class=mute>Networks change after launch. The twin re-runs checks as the customer adds branches and apps, and feeds a health index the CSM and TAM both see.</p><div class=card><div class=row><b>Health index (illustrative weights)</b><b class=big>"+hd.s+"</b></div>";
+hd.v.forEach(function(x){o+="<div class=row style='margin-top:8px'><span>"+x[0]+" <span class='small mute'>(weight "+x[2]+"%)</span></span><b>"+x[1]+"</b></div><div class=meter><i style='width:"+x[1]+"%'></i></div>"});
+o+="</div>";
+if(!S.drift)o+="<div class=card><p><b>Week 14:</b> the customer is about to open a new branch.</p><button class=btn id=dr>Simulate the new branch rollout</button></div>";
+else o+="<div class=card><span class='tag med'>Predicted issue</span><p style='margin-top:6px'>The new branch would route through an older egress rule. The twin estimates added delay on cloud apps (synthetic estimate) when staff start work next week.</p><span class='tag done'>Fix tested in the twin</span><div class=draft><b>Draft for the CSM and TAM to review before sending:</b><br>“While planning your new branch, we tested its routing and found a rule that would slow cloud apps. We have a tested fix ready. Can we confirm a change window this week?”</div></div>";return o}
+var steps=["Policy push applied at 09:02","Payroll sign-in requests blocked at the new rule","Staff see repeated login errors","Support ticket opened at 09:14","Policy rolled back at 09:43"];
+function t2(){var o="<h2>When something breaks, replay it offline</h2><p class=mute>One accountable owner replays the failure in the twin without touching live traffic, finds the cause, and saves the case so the same mistake is caught next time.</p><div class=card><b>Incident (synthetic): policy push caused sign-in failures for 41 minutes</b><ol class=steps>";
+steps.forEach(function(s,i){o+="<li class='"+(i<=S.replay?"on":"")+"'>"+s+"</li>"});o+="</ol><p style='margin-top:10px'>";
+if(S.replay<steps.length-1)o+="<button class=btn id=rp>"+(S.replay<0?"Replay offline":"Next step")+"</button>";
+else o+="<span class='tag med'>Root cause</span> A new rule matched the payroll domain before the exception rule, so sign-in was blocked."+(S.saved?" <span class='tag done'>Saved as a regression test</span>":"</p><button class=btn id=sv>Save as regression test</button><p>");
+o+="</p></div><div class=card><b>Regression library ("+(S.saved?3:2)+")</b><p class='small mute'>Rule order check for exception paths<br>Contractor group inheritance check"+(S.saved?"<br><b>New:</b> sign-in exception ordering for payroll domains":"")+"</p><p class='small mute'>Cases would be shared with partner playbooks only after review and with customer-specific details removed.</p></div>";return o}
+function t3(){var a=S.assump;var items=[["Risky uploads blocked","2,180","Counted from policy logs. Assumes each block was a real policy hit, not a false positive."],["Analyst triage time saved","about 310 hours","Estimated: alerts handled automatically times the average minutes per alert the customer’s team reported."],["Licensed seats actively protected","91%","Seats with traffic inspected in the last 30 days divided by licensed seats."]];
+var o="<h2>Make renewal the result of a year of evidence</h2><p class=mute>Each quarter the twin turns technical results into outcomes a CISO and CFO can read, with the method behind each number.</p><div class=grid>";
+items.forEach(function(x){o+="<div class=card><div class=big>"+x[1]+"</div><p>"+x[0]+"</p>"+(a?"<p class='small mute'>"+x[2]+"</p>":"")+"</div>"});
+o+="</div><p><button class='btn ghost' id=as>"+(a?"Hide":"Show")+" how each number is calculated</button></p><div class=card><span class='tag med'>Estimate</span><p style='margin-top:6px'><b>Expansion preview:</b> a module the customer has not bought, run against the last 30 days of traffic, would have flagged about 640 more events.</p><p class='small mute'>This is a projection from past traffic. Sales and the customer should review the assumptions together before using it.</p></div>";return o}
+function t4(){return "<h2>What it would take to make this real</h2><p class=mute>The honest gap between this prototype and a production tool, and the order I would close it.</p><div class='card tw'><table><tr><th>Piece</th><th>In this prototype</th><th>In production</th></tr><tr><td>Customer data</td><td>Synthetic</td><td>Consented snapshot, minimal scope, stored in-region, access logged</td></tr><tr><td>Simulation accuracy</td><td>Scripted</td><td>Measured against real outcomes; false positives tracked</td></tr><tr><td>Fix scripts</td><td>Described</td><td>Engineer-reviewed, versioned, tested before use</td></tr><tr><td>Outcome numbers</td><td>Examples</td><td>Real telemetry with a stated method</td></tr><tr><td>Upkeep</td><td>None</td><td>Owner for each customer’s model; cost tracked</td></tr></table></div><div class=card><b>Pilot plan</b><ol class=steps><li class=on>Weeks 1 to 4: pick two or three willing customers, agree data scope and consent, and set baselines for onboarding time and escalations.</li><li class=on>Weeks 5 to 10: run pre-go-live tests only, with engineers reviewing every fix.</li><li class=on>Weeks 11 to 16: add drift checks and incident replay, then compare against baselines.</li><li class=on>Gate: scale only if onboarding is faster, escalations are fewer, and the false-alarm rate is acceptable.</li></ol></div><div class=card><b>Questions to settle first</b><p class=mute>Who owns the customer’s data and where it lives in each country. How closely the twin matches the real network. Who builds and maintains each model, and what it costs.</p></div>"}
+function draw(){rail();var f=[t0,t1,t2,t3,t4][S.tab];var v=document.getElementById("view");v.innerHTML=f();
+v.querySelectorAll("[data-f]").forEach(function(b){b.onclick=function(){S.fix[+b.dataset.f]=true;draw()}});
+var q=function(id,fn){var e=document.getElementById(id);if(e)e.onclick=function(){fn();draw()}};
+q("dr",function(){S.drift=true});q("rp",function(){S.replay++});q("sv",function(){S.saved=true});q("as",function(){S.assump=!S.assump})}
+draw();
+</script>
+</body>
+</html>
