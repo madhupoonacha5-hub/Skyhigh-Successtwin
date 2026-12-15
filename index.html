@@ -20,7 +20,6 @@ h2{font:600 19px/1.3 "IBM Plex Serif",Georgia,serif;margin:0 0 6px}
 p{margin:0 0 10px}.mute{color:var(--mute)}.small{font-size:13px}
 .note{background:var(--warnbg);color:var(--warn);border-radius:8px;padding:8px 12px;font-size:13px;margin:10px 0 14px}
 
-/* Autoplay Tour Bar */
 .tour{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--acc);border-radius:10px;padding:12px 14px;margin-bottom:14px;box-shadow:0 2px 8px rgba(0,0,0,.04)}
 .tour-top{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
 .tour-controls{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
@@ -70,7 +69,7 @@ ol.steps{margin:8px 0 0;padding-left:20px}ol.steps li{margin-bottom:4px;color:va
   <div class="tour-top">
     <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
       <span class="tour-badge" id="tourBadge"><span class="dot live" id="tourDot"></span><span id="tourStateLabel">Auto-playing walkthrough</span></span>
-      <span class="small mute" id="tourStepCounter">Step 1 of 18</span>
+      <span class="small mute" id="tourStepCounter">Step 1 of 15</span>
     </div>
     <div class="tour-controls">
       <button class="btn sm" id="btnTogglePlay">Pause</button>
@@ -78,352 +77,355 @@ ol.steps{margin:8px 0 0;padding-left:20px}ol.steps li{margin-bottom:4px;color:va
       <button class="btn sm ghost" id="btnNextStep">Next →</button>
       <button class="btn sm ghost" id="btnRestartTour">Restart Tour</button>
       <select class="speed" id="selSpeed" aria-label="Playback speed">
-        <option value="3200">1x Pace</option>
-        <option value="2000">1.5x Pace</option>
-        <option value="4800">Slow Pace</option>
+        <option value="2600">1x Pace (2.6s)</option>
+        <option value="1600">Fast (1.6s)</option>
+        <option value="4200">Slow (4.2s)</option>
       </select>
     </div>
   </div>
   <div class="tour-caption" id="tourCaption">Starting Day-1-to-365 lifecycle simulation…</div>
-  <div class="tour-progress"><i id="tourProgressBar" style="width:5%"></i></div>
+  <div class="tour-progress"><i id="tourProgressBar" style="width:6%"></i></div>
 </div>
 
 <div class="rail" role="tablist" id="rail"></div>
 <section id="view" aria-live="polite"></section>
 </main>
 <script>
-var S={
-  fix:[false,false,false,false],
-  drift:false,
-  driftResolved:false,
-  replay:-1,
-  saved:false,
-  assump:false,
-  tab:0,
-  copiedMsg:"",
-  highlightIdx:-1
-};
+(function(){
+  "use strict";
 
-var tabSlugs=["before-go-live","after-launch","when-it-breaks","every-quarter","path-to-production"];
-var tabs=[
-  ["Before go-live","Day 1 to 15"],
-  ["After launch","Day 16 to 365"],
-  ["When it breaks","Any day"],
-  ["Every quarter","Value readout"],
-  ["Path to production","What it would take"]
-];
+  var S={
+    fix:[false,false,false,false],
+    drift:false,
+    driftResolved:false,
+    replay:-1,
+    saved:false,
+    assump:false,
+    tab:0,
+    copiedMsg:"",
+    highlightIdx:-1
+  };
 
-var conf=[
-  ["Branch VPN rule blocks the payroll app’s sign-in","high","Add the payroll domain to the split-tunnel exception for branch users."],
-  ["14 unsanctioned file-sharing apps are not yet controlled","med","Set 14 apps to monitor-only first, then block after a two-week review."],
-  ["Data-loss rule for customer records overlaps an HR export policy","med","Narrow the customer-records rule to exclude the approved HR export path."],
-  ["The Contractors group inherits the executive web policy","high","Create a contractor policy with the same web filtering and fewer file permissions."]
-];
-
-var steps=[
-  "Policy push applied at 09:02",
-  "Payroll sign-in requests blocked at the new rule",
-  "Staff see repeated login errors",
-  "Support ticket opened at 09:14",
-  "Policy rolled back at 09:43"
-];
-
-/* Automated scripted tour across all 5 stages so the emulator runs itself for an audience */
-var tourScript=[
-  {tab:0,caption:"Stage 1 (Before go-live): Twin ingests Meridian Retail’s policy snapshot and flags 4 pre-launch conflicts at 40% readiness.",act:function(){resetState();S.tab=0;}},
-  {tab:0,caption:"Testing Fix #1 (High Risk): Adding split-tunnel exception for payroll sign-in in the sandbox (+15% readiness).",act:function(){S.tab=0;S.fix[0]=true;S.highlightIdx=0;}},
-  {tab:0,caption:"Testing Fix #2 (Medium Risk): Setting 14 unsanctioned file-sharing apps to monitor-only mode (+15% readiness).",act:function(){S.tab=0;S.fix[1]=true;S.highlightIdx=1;}},
-  {tab:0,caption:"Testing Fix #3 (Medium Risk): Narrowing customer-records DLP rule around approved HR exports (+15% readiness).",act:function(){S.tab=0;S.fix[2]=true;S.highlightIdx=2;}},
-  {tab:0,caption:"Testing Fix #4 (High Risk): Isolating contractor web policy — Go-live readiness reaches 100% before a live user is routed.",act:function(){S.tab=0;S.fix[3]=true;S.highlightIdx=3;}},
-
-  {tab:1,caption:"Stage 2 (After launch · Day 16 to 365): Monitoring shared CS & TAM health index across adoption, stability, engagement, and friction.",act:function(){S.tab=1;S.drift=false;S.driftResolved=false;S.highlightIdx=-1;}},
-  {tab:1,caption:"Week 14 Trigger: Simulating a new branch rollout — twin catches an older egress routing rule before staff start next week.",act:function(){S.tab=1;S.drift=true;S.driftResolved=false;}},
-  {tab:1,caption:"Proactive Mitigation: CSM & TAM approve the pre-tested routing fix — configuration stability recovers to 88 and health index climbs to 84.",act:function(){S.tab=1;S.drift=true;S.driftResolved=true;}},
-
-  {tab:2,caption:"Stage 3 (When it breaks): Replaying a 41-minute sign-in outage offline without touching live customer traffic.",act:function(){S.tab=2;S.replay=0;S.saved=false;}},
-  {tab:2,caption:"Incident Replay (09:02 → 09:14): Tracing blocked payroll requests, user login errors, and ticket creation.",act:function(){S.tab=2;S.replay=3;}},
-  {tab:2,caption:"Root Cause Found: New rule matched payroll domain ahead of the exception rule. Saving as a permanent regression test.",act:function(){S.tab=2;S.replay=4;S.saved=true;}},
-
-  {tab:3,caption:"Stage 4 (Every quarter): Translating technical telemetry into CISO & CFO renewal outcomes (2,180 uploads blocked, ~310 hrs saved, 91% seats).",act:function(){S.tab=3;S.assump=false;}},
-  {tab:3,caption:"Executive Transparency: Revealing exact calculation formulas behind each KPI alongside an evidence-backed expansion preview.",act:function(){S.tab=3;S.assump=true;}},
-
-  {tab:4,caption:"Stage 5 (Path to production): Reviewing real-world engineering requirements, data residency guardrails, and the 16-week gated pilot plan.",act:function(){S.tab=4;}},
-  {tab:4,caption:"Walkthrough complete — looping automatically or use the tabs and buttons anytime to explore interactively.",act:function(){S.tab=4;}}
-];
-
-var tourIdx=0;
-var isPlaying=true;
-var tourTimer=null;
-var stepDelay=3200;
-
-function resetState(){
-  S.fix=[false,false,false,false];
-  S.drift=false;
-  S.driftResolved=false;
-  S.replay=-1;
-  S.saved=false;
-  S.assump=false;
-  S.copiedMsg="";
-  S.highlightIdx=-1;
-}
-
-function updateTourUI(){
-  var badge=document.getElementById("tourBadge");
-  var dot=document.getElementById("tourDot");
-  var stateLbl=document.getElementById("tourStateLabel");
-  var counter=document.getElementById("tourStepCounter");
-  var caption=document.getElementById("tourCaption");
-  var bar=document.getElementById("tourProgressBar");
-  var playBtn=document.getElementById("btnTogglePlay");
-
-  stateLbl.textContent=isPlaying?"Auto-playing walkthrough":"Paused (interactive mode)";
-  if(isPlaying)dot.classList.add("live");else dot.classList.remove("live");
-  playBtn.textContent=isPlaying?"Pause":"Resume Auto-Play";
-  counter.textContent="Step "+(tourIdx+1)+" of "+tourScript.length;
-  caption.textContent=tourScript[tourIdx].caption;
-  bar.style.width=Math.round(((tourIdx+1)/tourScript.length)*100)+"%";
-}
-
-function applyTourStep(idx){
-  tourIdx=(idx+tourScript.length)%tourScript.length;
-  tourScript[tourIdx].act();
-  syncHash();
-  draw();
-  updateTourUI();
-}
-
-function startTourTimer(){
-  clearInterval(tourTimer);
-  if(!isPlaying)return;
-  tourTimer=setInterval(function(){
-    applyTourStep(tourIdx+1);
-  },stepDelay);
-}
-
-function pauseTour(){
-  isPlaying=false;
-  clearInterval(tourTimer);
-  updateTourUI();
-}
-
-function resumeTour(){
-  isPlaying=true;
-  updateTourUI();
-  startTourTimer();
-}
-
-function syncHash(){
-  try{
-    var slug=tabSlugs[S.tab];
-    if(slug && location.hash!=="#"+slug){
-      history.replaceState(null,"","#"+slug);
-    }
-  }catch(e){}
-}
-
-function rail(){
-  var r=document.getElementById("rail");
-  r.innerHTML="";
-  tabs.forEach(function(t,i){
-    var b=document.createElement("button");
-    b.setAttribute("role","tab");
-    b.setAttribute("aria-selected",i===S.tab);
-    b.innerHTML="<b>"+t[0]+"</b><span class=small>"+t[1]+"</span>";
-    b.onclick=function(){
-      pauseTour();
-      S.tab=i;
-      S.highlightIdx=-1;
-      syncHash();
-      draw();
-    };
-    r.appendChild(b);
-  });
-}
-
-function health(){
-  var cs=58;
-  var sf=80;
-  if(S.drift && !S.driftResolved){cs=64;sf=68;}
-  else if(S.drift && S.driftResolved){cs=88;sf=86;}
-  var v=[
-    ["Adoption",72,35],
-    ["Configuration stability",cs,25],
-    ["Executive engagement",65,20],
-    ["Support friction",sf,20]
+  var tabSlugs=["before-go-live","after-launch","when-it-breaks","every-quarter","path-to-production"];
+  var tabs=[
+    ["Before go-live","Day 1 to 15"],
+    ["After launch","Day 16 to 365"],
+    ["When it breaks","Any day"],
+    ["Every quarter","Value readout"],
+    ["Path to production","What it would take"]
   ];
-  var s=0;
-  v.forEach(function(x){s+=x[1]*x[2]/100});
-  return{v:v,s:Math.round(s)};
-}
 
-function t0(){
-  var n=S.fix.filter(Boolean).length,rd=40+n*15;
-  var o="<div class='row' style='margin-bottom:6px'><div><h2>Test fixes before a live user is routed</h2><p class=mute>Meridian Retail (synthetic) shares a snapshot of its policies and groups. The twin finds conflicts, and an engineer reviews each fix in a sandbox before anything changes in production.</p></div>"+
-  (n>0?"<button class='btn sm ghost' id='rst0'>Reset sandbox</button>":"")+"</div>"+
-  "<div class=card><div class=row><b>Go-live readiness (illustrative)</b><b>"+rd+"%</b></div><div class=meter><i style='width:"+rd+"%'></i></div><p class='small mute'>Each fix tested in the sandbox moves readiness up (+15%). Fix scripts are drafts for a person to review.</p></div>";
-
-  conf.forEach(function(c,i){
-    var hl=(S.highlightIdx===i)?" active-focus":"";
-    o+="<div class='card"+hl+"'><div class=row><div><span class='tag "+c[1]+"'>"+(c[1]=="high"?"High risk":"Medium risk")+"</span><p style='margin:6px 0 4px'><b>"+c[0]+"</b></p><p class='small mute'>Proposed fix: "+c[2]+"</p></div>"+
-    (S.fix[i]?"<span class='tag done'>Tested in sandbox</span>":"<button class=btn data-f='"+i+"'>Test fix in sandbox</button>")+
-    "</div></div>";
-  });
-
-  if(n==4){
-    o+="<div class=draft>All four conflicts are cleared in the sandbox. The customer’s first view is a risk report with fixes already tested, not an engineering project. <div style='margin-top:8px'><button class='btn sm ghost' id='cp0'>Copy pre-go-live summary</button><span class='toast' id='toast0'>"+S.copiedMsg+"</span></div></div>";
-  }
-  return o;
-}
-
-function t1(){
-  var hd=health();
-  var o="<div class='row' style='margin-bottom:6px'><div><h2>Catch drift before it becomes a ticket</h2><p class=mute>Networks change after launch. The twin re-runs checks as the customer adds branches and apps, and feeds a health index the CSM and TAM both see.</p></div>"+
-  (S.drift?"<button class='btn sm ghost' id='rst1'>Reset simulation</button>":"")+"</div>"+
-  "<div class=card><div class=row><b>Health index (illustrative weights)</b><b class=big>"+hd.s+"</b></div>";
-  hd.v.forEach(function(x){
-    o+="<div class=row style='margin-top:8px'><span>"+x[0]+" <span class='small mute'>(weight "+x[2]+"%)</span></span><b>"+x[1]+"</b></div><div class=meter><i style='width:"+x[1]+"%'></i></div>";
-  });
-  o+="</div>";
-
-  if(!S.drift){
-    o+="<div class=card><p><b>Week 14:</b> the customer is about to open a new branch.</p><button class=btn id=dr>Simulate the new branch rollout</button></div>";
-  } else {
-    o+="<div class='card active-focus'><span class='tag med'>Predicted issue</span><p style='margin-top:6px'>The new branch would route through an older egress rule. The twin estimates added delay on cloud apps (synthetic estimate) when staff start work next week.</p>"+
-    (S.driftResolved
-      ?"<span class='tag done'>Fix tested &amp; approved for change window</span>"
-      :"<button class='btn sm' id='drFix' style='margin-bottom:8px'>Approve &amp; apply pre-tested routing fix</button>")+
-    "<div class=draft><b>Draft for the CSM and TAM to review before sending:</b><br>“While planning your new branch, we tested its routing and found a rule that would slow cloud apps. We have a tested fix ready. Can we confirm a change window this week?”</div></div>";
-  }
-  return o;
-}
-
-function t2(){
-  var o="<div class='row' style='margin-bottom:6px'><div><h2>When something breaks, replay it offline</h2><p class=mute>One accountable owner replays the failure in the twin without touching live traffic, finds the cause, and saves the case so the same mistake is caught next time.</p></div>"+
-  (S.replay>=0?"<button class='btn sm ghost' id='rst2'>Reset replay</button>":"")+"</div>"+
-  "<div class=card><b>Incident (synthetic): policy push caused sign-in failures for 41 minutes</b><ol class=steps>";
-  steps.forEach(function(s,i){
-    o+="<li class='"+(i<=S.replay?"on":"")+"'>"+s+"</li>";
-  });
-  o+="</ol><p style='margin-top:10px'>";
-  if(S.replay<steps.length-1){
-    o+="<button class=btn id=rp>"+(S.replay<0?"Replay offline":"Next step")+"</button>";
-  } else {
-    o+="<span class='tag med'>Root cause</span> A new rule matched the payroll domain before the exception rule, so sign-in was blocked. "+
-    (S.saved?"<span class='tag done'>Saved as a regression test</span>":"</p><button class=btn id=sv>Save as regression test</button><p>");
-  }
-  o+="</p></div><div class=card><b>Regression library ("+(S.saved?3:2)+")</b><p class='small mute'>Rule order check for exception paths<br>Contractor group inheritance check"+
-  (S.saved?"<br><b>New:</b> sign-in exception ordering for payroll domains":"")+
-  "</p><p class='small mute'>Cases would be shared with partner playbooks only after review and with customer-specific details removed.</p></div>";
-  return o;
-}
-
-function t3(){
-  var a=S.assump;
-  var items=[
-    ["Risky uploads blocked","2,180","Counted from policy logs. Assumes each block was a real policy hit, not a false positive."],
-    ["Analyst triage time saved","about 310 hours","Estimated: alerts handled automatically times the average minutes per alert the customer’s team reported."],
-    ["Licensed seats actively protected","91%","Seats with traffic inspected in the last 30 days divided by licensed seats."]
+  var conf=[
+    ["Branch VPN rule blocks the payroll app’s sign-in","high","Add the payroll domain to the split-tunnel exception for branch users."],
+    ["14 unsanctioned file-sharing apps are not yet controlled","med","Set 14 apps to monitor-only first, then block after a two-week review."],
+    ["Data-loss rule for customer records overlaps an HR export policy","med","Narrow the customer-records rule to exclude the approved HR export path."],
+    ["The Contractors group inherits the executive web policy","high","Create a contractor policy with the same web filtering and fewer file permissions."]
   ];
-  var o="<h2>Make renewal the result of a year of evidence</h2><p class=mute>Each quarter the twin turns technical results into outcomes a CISO and CFO can read, with the method behind each number.</p><div class=grid>";
-  items.forEach(function(x){
-    o+="<div class=card><div class=big>"+x[1]+"</div><p>"+x[0]+"</p>"+(a?"<p class='small mute'>"+x[2]+"</p>":"")+"</div>";
-  });
-  o+="</div><p style='display:flex;gap:8px;align-items:center;flex-wrap:wrap'><button class='btn ghost' id=as>"+(a?"Hide":"Show")+" how each number is calculated</button><button class='btn sm ghost' id='cp3'>Copy executive readout</button><span class='toast' id='toast3'>"+S.copiedMsg+"</span></p>"+
-  "<div class=card><span class='tag med'>Estimate</span><p style='margin-top:6px'><b>Expansion preview:</b> a module the customer has not bought, run against the last 30 days of traffic, would have flagged about 640 more events.</p><p class='small mute'>This is a projection from past traffic. Sales and the customer should review the assumptions together before using it.</p></div>";
-  return o;
-}
 
-function t4(){
-  return "<h2>What it would take to make this real</h2><p class=mute>The honest gap between this prototype and a production tool, and the order I would close it.</p><div class='card tw'><table><tr><th>Piece</th><th>In this prototype</th><th>In production</th></tr><tr><td>Customer data</td><td>Synthetic</td><td>Consented snapshot, minimal scope, stored in-region, access logged</td></tr><tr><td>Simulation accuracy</td><td>Scripted</td><td>Measured against real outcomes; false positives tracked</td></tr><tr><td>Fix scripts</td><td>Described</td><td>Engineer-reviewed, versioned, tested before use</td></tr><tr><td>Outcome numbers</td><td>Examples</td><td>Real telemetry with a stated method</td></tr><tr><td>Upkeep</td><td>None</td><td>Owner for each customer’s model; cost tracked</td></tr></table></div><div class='card'><b>Pilot plan</b><ol class=steps><li class=on>Weeks 1 to 4: pick two or three willing customers, agree data scope and consent, and set baselines for onboarding time and escalations.</li><li class=on>Weeks 5 to 10: run pre-go-live tests only, with engineers reviewing every fix.</li><li class=on>Weeks 11 to 16: add drift checks and incident replay, then compare against baselines.</li><li class=on>Gate: scale only if onboarding is faster, escalations are fewer, and the false-alarm rate is acceptable.</li></ol></div><div class='card'><b>Questions to settle first</b><p class=mute>Who owns the customer’s data and where it lives in each country. How closely the twin matches the real network. Who builds and maintains each model, and what it costs.</p></div>";
-}
+  var steps=[
+    "Policy push applied at 09:02",
+    "Payroll sign-in requests blocked at the new rule",
+    "Staff see repeated login errors",
+    "Support ticket opened at 09:14",
+    "Policy rolled back at 09:43"
+  ];
 
-function copyText(txt){
-  if(navigator.clipboard && navigator.clipboard.writeText){
-    navigator.clipboard.writeText(txt).catch(function(){});
+  var tourScript=[
+    {tab:0,caption:"Stage 1 (Before go-live): Twin ingests Meridian Retail’s policy snapshot and flags 4 pre-launch conflicts at 40% readiness.",act:function(){resetState();S.tab=0;}},
+    {tab:0,caption:"Testing Fix #1 (High Risk): Adding split-tunnel exception for payroll sign-in in the sandbox (+15% readiness).",act:function(){S.tab=0;S.fix[0]=true;S.highlightIdx=0;}},
+    {tab:0,caption:"Testing Fix #2 (Medium Risk): Setting 14 unsanctioned file-sharing apps to monitor-only mode (+15% readiness).",act:function(){S.tab=0;S.fix[1]=true;S.highlightIdx=1;}},
+    {tab:0,caption:"Testing Fix #3 (Medium Risk): Narrowing customer-records DLP rule around approved HR exports (+15% readiness).",act:function(){S.tab=0;S.fix[2]=true;S.highlightIdx=2;}},
+    {tab:0,caption:"Testing Fix #4 (High Risk): Isolating contractor web policy — Go-live readiness reaches 100% before a live user is routed.",act:function(){S.tab=0;S.fix[3]=true;S.highlightIdx=3;}},
+
+    {tab:1,caption:"Stage 2 (After launch · Day 16 to 365): Monitoring shared CS & TAM health index across adoption, stability, engagement, and friction.",act:function(){S.tab=1;S.drift=false;S.driftResolved=false;S.highlightIdx=-1;}},
+    {tab:1,caption:"Week 14 Trigger: Simulating a new branch rollout — twin catches an older egress routing rule before staff start next week.",act:function(){S.tab=1;S.drift=true;S.driftResolved=false;}},
+    {tab:1,caption:"Proactive Mitigation: CSM & TAM approve the pre-tested routing fix — configuration stability recovers to 88 and health index climbs to 84.",act:function(){S.tab=1;S.drift=true;S.driftResolved=true;}},
+
+    {tab:2,caption:"Stage 3 (When it breaks): Replaying a 41-minute sign-in outage offline without touching live customer traffic.",act:function(){S.tab=2;S.replay=0;S.saved=false;}},
+    {tab:2,caption:"Incident Replay (09:02 → 09:14): Tracing blocked payroll requests, user login errors, and ticket creation.",act:function(){S.tab=2;S.replay=3;}},
+    {tab:2,caption:"Root Cause Found: New rule matched payroll domain ahead of the exception rule. Saving as a permanent regression test.",act:function(){S.tab=2;S.replay=4;S.saved=true;}},
+
+    {tab:3,caption:"Stage 4 (Every quarter): Translating technical telemetry into CISO & CFO renewal outcomes (2,180 uploads blocked, ~310 hrs saved, 91% seats).",act:function(){S.tab=3;S.assump=false;}},
+    {tab:3,caption:"Executive Transparency: Revealing exact calculation formulas behind each KPI alongside an evidence-backed expansion preview.",act:function(){S.tab=3;S.assump=true;}},
+
+    {tab:4,caption:"Stage 5 (Path to production): Reviewing real-world engineering requirements, data residency guardrails, and the 16-week gated pilot plan.",act:function(){S.tab=4;}},
+    {tab:4,caption:"Walkthrough complete — looping automatically or use the tabs and buttons anytime to explore interactively.",act:function(){S.tab=4;}}
+  ];
+
+  var tourIdx=0;
+  var isPlaying=true;
+  var tourTimer=null;
+  var stepDelay=2600;
+
+  function resetState(){
+    S.fix=[false,false,false,false];
+    S.drift=false;
+    S.driftResolved=false;
+    S.replay=-1;
+    S.saved=false;
+    S.assump=false;
+    S.copiedMsg="";
+    S.highlightIdx=-1;
   }
-  S.copiedMsg="Copied to clipboard";
-  draw();
-  setTimeout(function(){S.copiedMsg="";draw();},2200);
-}
 
-function draw(){
-  rail();
-  var f=[t0,t1,t2,t3,t4][S.tab];
-  var v=document.getElementById("view");
-  v.innerHTML=f();
+  function updateTourUI(){
+    var dot=document.getElementById("tourDot");
+    var stateLbl=document.getElementById("tourStateLabel");
+    var counter=document.getElementById("tourStepCounter");
+    var caption=document.getElementById("tourCaption");
+    var bar=document.getElementById("tourProgressBar");
+    var playBtn=document.getElementById("btnTogglePlay");
 
-  v.querySelectorAll("[data-f]").forEach(function(b){
-    b.onclick=function(){
-      pauseTour();
-      S.fix[+b.dataset.f]=true;
-      S.highlightIdx=+b.dataset.f;
-      draw();
-    };
-  });
+    if(stateLbl)stateLbl.textContent=isPlaying?"Auto-playing walkthrough":"Paused (interactive mode)";
+    if(dot){if(isPlaying)dot.classList.add("live");else dot.classList.remove("live");}
+    if(playBtn)playBtn.textContent=isPlaying?"Pause":"Resume Auto-Play";
+    if(counter)counter.textContent="Step "+(tourIdx+1)+" of "+tourScript.length;
+    if(caption)caption.textContent=tourScript[tourIdx].caption;
+    if(bar)bar.style.width=Math.round(((tourIdx+1)/tourScript.length)*100)+"%";
+  }
 
-  var q=function(id,fn){
-    var e=document.getElementById(id);
-    if(e)e.onclick=function(){pauseTour();fn();draw();};
-  };
-
-  q("dr",function(){S.drift=true;S.driftResolved=false;});
-  q("drFix",function(){S.driftResolved=true;});
-  q("rp",function(){S.replay++;});
-  q("sv",function(){S.saved=true;});
-  q("as",function(){S.assump=!S.assump;});
-  q("rst0",function(){S.fix=[false,false,false,false];S.highlightIdx=-1;});
-  q("rst1",function(){S.drift=false;S.driftResolved=false;});
-  q("rst2",function(){S.replay=-1;S.saved=false;});
-
-  var cp0=document.getElementById("cp0");
-  if(cp0)cp0.onclick=function(){
-    pauseTour();
-    copyText("Pre-Go-Live Sandbox Report (Meridian Retail - Synthetic): 4/4 policy conflicts resolved (100% readiness). Fixes validated for Payroll split-tunnel exception, 14 file-sharing apps monitor-only, HR DLP rule exclusion, and Contractor web policy isolation.");
-  };
-
-  var cp3=document.getElementById("cp3");
-  if(cp3)cp3.onclick=function(){
-    pauseTour();
-    copyText("Quarterly Value Readout (Synthetic): 2,180 risky uploads blocked | ~310 hrs analyst triage time saved | 91% licensed seats actively protected. Expansion preview: ~640 additional events flagged in 30-day traffic simulation.");
-  };
-}
-
-document.getElementById("btnTogglePlay").onclick=function(){
-  if(isPlaying)pauseTour();else resumeTour();
-};
-document.getElementById("btnPrevStep").onclick=function(){
-  pauseTour();
-  applyTourStep(tourIdx-1);
-};
-document.getElementById("btnNextStep").onclick=function(){
-  pauseTour();
-  applyTourStep(tourIdx+1);
-};
-document.getElementById("btnRestartTour").onclick=function(){
-  applyTourStep(0);
-  resumeTour();
-};
-document.getElementById("selSpeed").onchange=function(e){
-  stepDelay=Number(e.target.value)||3200;
-  if(isPlaying)startTourTimer();
-};
-
-/* Honor direct URL hash if opened on a specific tab, otherwise start autoplay tour */
-(function init(){
-  var hash=(location.hash||"").replace("#","");
-  var hashIdx=tabSlugs.indexOf(hash);
-  if(hashIdx>=0){
-    isPlaying=false;
-    S.tab=hashIdx;
+  function applyTourStep(idx){
+    tourIdx=(idx+tourScript.length)%tourScript.length;
+    tourScript[tourIdx].act();
+    syncHash();
     draw();
     updateTourUI();
-  }else{
-    applyTourStep(0);
-    if(window.matchMedia && window.matchMedia("(prefers-reduced-motion:reduce)").matches){
+  }
+
+  function startTourTimer(){
+    if(tourTimer)clearInterval(tourTimer);
+    if(!isPlaying)return;
+    tourTimer=setInterval(function(){
+      applyTourStep(tourIdx+1);
+    },stepDelay);
+  }
+
+  function pauseTour(){
+    isPlaying=false;
+    if(tourTimer)clearInterval(tourTimer);
+    updateTourUI();
+  }
+
+  function resumeTour(){
+    isPlaying=true;
+    updateTourUI();
+    startTourTimer();
+  }
+
+  function syncHash(){
+    try{
+      var slug=tabSlugs[S.tab];
+      if(slug && location.hash!=="#"+slug){
+        history.replaceState(null,"","#"+slug);
+      }
+    }catch(e){}
+  }
+
+  function rail(){
+    var r=document.getElementById("rail");
+    if(!r)return;
+    r.innerHTML="";
+    tabs.forEach(function(t,i){
+      var b=document.createElement("button");
+      b.setAttribute("role","tab");
+      b.setAttribute("aria-selected",i===S.tab?"true":"false");
+      b.innerHTML="<b>"+t[0]+"</b><span class=small>"+t[1]+"</span>";
+      b.onclick=function(){
+        pauseTour();
+        S.tab=i;
+        S.highlightIdx=-1;
+        syncHash();
+        draw();
+      };
+      r.appendChild(b);
+    });
+  }
+
+  function health(){
+    var cs=58;
+    var sf=80;
+    if(S.drift && !S.driftResolved){cs=64;sf=68;}
+    else if(S.drift && S.driftResolved){cs=88;sf=86;}
+    var v=[
+      ["Adoption",72,35],
+      ["Configuration stability",cs,25],
+      ["Executive engagement",65,20],
+      ["Support friction",sf,20]
+    ];
+    var s=0;
+    v.forEach(function(x){s+=x[1]*x[2]/100});
+    return{v:v,s:Math.round(s)};
+  }
+
+  function t0(){
+    var n=S.fix.filter(Boolean).length,rd=40+n*15;
+    var o="<div class='row' style='margin-bottom:6px'><div><h2>Test fixes before a live user is routed</h2><p class=mute>Meridian Retail (synthetic) shares a snapshot of its policies and groups. The twin finds conflicts, and an engineer reviews each fix in a sandbox before anything changes in production.</p></div>"+
+    (n>0?"<button class='btn sm ghost' id='rst0'>Reset sandbox</button>":"")+"</div>"+
+    "<div class=card><div class=row><b>Go-live readiness (illustrative)</b><b>"+rd+"%</b></div><div class=meter><i style='width:"+rd+"%'></i></div><p class='small mute'>Each fix tested in the sandbox moves readiness up (+15%). Fix scripts are drafts for a person to review.</p></div>";
+
+    conf.forEach(function(c,i){
+      var hl=(S.highlightIdx===i)?" active-focus":"";
+      o+="<div class='card"+hl+"'><div class=row><div><span class='tag "+c[1]+"'>"+(c[1]=="high"?"High risk":"Medium risk")+"</span><p style='margin:6px 0 4px'><b>"+c[0]+"</b></p><p class='small mute'>Proposed fix: "+c[2]+"</p></div>"+
+      (S.fix[i]?"<span class='tag done'>Tested in sandbox</span>":"<button class=btn data-f='"+i+"'>Test fix in sandbox</button>")+
+      "</div></div>";
+    });
+
+    if(n==4){
+      o+="<div class=draft>All four conflicts are cleared in the sandbox. The customer’s first view is a risk report with fixes already tested, not an engineering project. <div style='margin-top:8px'><button class='btn sm ghost' id='cp0'>Copy pre-go-live summary</button><span class='toast' id='toast0'>"+S.copiedMsg+"</span></div></div>";
+    }
+    return o;
+  }
+
+  function t1(){
+    var hd=health();
+    var o="<div class='row' style='margin-bottom:6px'><div><h2>Catch drift before it becomes a ticket</h2><p class=mute>Networks change after launch. The twin re-runs checks as the customer adds branches and apps, and feeds a health index the CSM and TAM both see.</p></div>"+
+    (S.drift?"<button class='btn sm ghost' id='rst1'>Reset simulation</button>":"")+"</div>"+
+    "<div class=card><div class=row><b>Health index (illustrative weights)</b><b class=big>"+hd.s+"</b></div>";
+    hd.v.forEach(function(x){
+      o+="<div class=row style='margin-top:8px'><span>"+x[0]+" <span class='small mute'>(weight "+x[2]+"%)</span></span><b>"+x[1]+"</b></div><div class=meter><i style='width:"+x[1]+"%'></i></div>";
+    });
+    o+="</div>";
+
+    if(!S.drift){
+      o+="<div class=card><p><b>Week 14:</b> the customer is about to open a new branch.</p><button class=btn id=dr>Simulate the new branch rollout</button></div>";
+    } else {
+      o+="<div class='card active-focus'><span class='tag med'>Predicted issue</span><p style='margin-top:6px'>The new branch would route through an older egress rule. The twin estimates added delay on cloud apps (synthetic estimate) when staff start work next week.</p>"+
+      (S.driftResolved
+        ?"<span class='tag done'>Fix tested &amp; approved for change window</span>"
+        :"<button class='btn sm' id='drFix' style='margin-bottom:8px'>Approve &amp; apply pre-tested routing fix</button>")+
+      "<div class=draft><b>Draft for the CSM and TAM to review before sending:</b><br>“While planning your new branch, we tested its routing and found a rule that would slow cloud apps. We have a tested fix ready. Can we confirm a change window this week?”</div></div>";
+    }
+    return o;
+  }
+
+  function t2(){
+    var o="<div class='row' style='margin-bottom:6px'><div><h2>When something breaks, replay it offline</h2><p class=mute>One accountable owner replays the failure in the twin without touching live traffic, finds the cause, and saves the case so the same mistake is caught next time.</p></div>"+
+    (S.replay>=0?"<button class='btn sm ghost' id='rst2'>Reset replay</button>":"")+"</div>"+
+    "<div class=card><b>Incident (synthetic): policy push caused sign-in failures for 41 minutes</b><ol class=steps>";
+    steps.forEach(function(s,i){
+      o+="<li class='"+(i<=S.replay?"on":"")+"'>"+s+"</li>";
+    });
+    o+="</ol><p style='margin-top:10px'>";
+    if(S.replay<steps.length-1){
+      o+="<button class=btn id=rp>"+(S.replay<0?"Replay offline":"Next step")+"</button>";
+    } else {
+      o+="<span class='tag med'>Root cause</span> A new rule matched the payroll domain before the exception rule, so sign-in was blocked. "+
+      (S.saved?"<span class='tag done'>Saved as a regression test</span>":"</p><button class=btn id=sv>Save as regression test</button><p>");
+    }
+    o+="</p></div><div class=card><b>Regression library ("+(S.saved?3:2)+")</b><p class='small mute'>Rule order check for exception paths<br>Contractor group inheritance check"+
+    (S.saved?"<br><b>New:</b> sign-in exception ordering for payroll domains":"")+
+    "</p><p class='small mute'>Cases would be shared with partner playbooks only after review and with customer-specific details removed.</p></div>";
+    return o;
+  }
+
+  function t3(){
+    var a=S.assump;
+    var items=[
+      ["Risky uploads blocked","2,180","Counted from policy logs. Assumes each block was a real policy hit, not a false positive."],
+      ["Analyst triage time saved","about 310 hours","Estimated: alerts handled automatically times the average minutes per alert the customer’s team reported."],
+      ["Licensed seats actively protected","91%","Seats with traffic inspected in the last 30 days divided by licensed seats."]
+    ];
+    var o="<h2>Make renewal the result of a year of evidence</h2><p class=mute>Each quarter the twin turns technical results into outcomes a CISO and CFO can read, with the method behind each number.</p><div class=grid>";
+    items.forEach(function(x){
+      o+="<div class=card><div class=big>"+x[1]+"</div><p>"+x[0]+"</p>"+(a?"<p class='small mute'>"+x[2]+"</p>":"")+"</div>";
+    });
+    o+="</div><p style='display:flex;gap:8px;align-items:center;flex-wrap:wrap'><button class='btn ghost' id=as>"+(a?"Hide":"Show")+" how each number is calculated</button><button class='btn sm ghost' id='cp3'>Copy executive readout</button><span class='toast' id='toast3'>"+S.copiedMsg+"</span></p>"+
+    "<div class=card><span class='tag med'>Estimate</span><p style='margin-top:6px'><b>Expansion preview:</b> a module the customer has not bought, run against the last 30 days of traffic, would have flagged about 640 more events.</p><p class='small mute'>This is a projection from past traffic. Sales and the customer should review the assumptions together before using it.</p></div>";
+    return o;
+  }
+
+  function t4(){
+    return "<h2>What it would take to make this real</h2><p class=mute>The honest gap between this prototype and a production tool, and the order I would close it.</p><div class='card tw'><table><tr><th>Piece</th><th>In this prototype</th><th>In production</th></tr><tr><td>Customer data</td><td>Synthetic</td><td>Consented snapshot, minimal scope, stored in-region, access logged</td></tr><tr><td>Simulation accuracy</td><td>Scripted</td><td>Measured against real outcomes; false positives tracked</td></tr><tr><td>Fix scripts</td><td>Described</td><td>Engineer-reviewed, versioned, tested before use</td></tr><tr><td>Outcome numbers</td><td>Examples</td><td>Real telemetry with a stated method</td></tr><tr><td>Upkeep</td><td>None</td><td>Owner for each customer’s model; cost tracked</td></tr></table></div><div class='card'><b>Pilot plan</b><ol class=steps><li class=on>Weeks 1 to 4: pick two or three willing customers, agree data scope and consent, and set baselines for onboarding time and escalations.</li><li class=on>Weeks 5 to 10: run pre-go-live tests only, with engineers reviewing every fix.</li><li class=on>Weeks 11 to 16: add drift checks and incident replay, then compare against baselines.</li><li class=on>Gate: scale only if onboarding is faster, escalations are fewer, and the false-alarm rate is acceptable.</li></ol></div><div class='card'><b>Questions to settle first</b><p class=mute>Who owns the customer’s data and where it lives in each country. How closely the twin matches the real network. Who builds and maintains each model, and what it costs.</p></div>";
+  }
+
+  function copyText(txt){
+    if(navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(txt).catch(function(){});
+    }
+    S.copiedMsg="Copied to clipboard";
+    draw();
+    setTimeout(function(){S.copiedMsg="";draw();},2200);
+  }
+
+  function draw(){
+    rail();
+    var f=[t0,t1,t2,t3,t4][S.tab];
+    var v=document.getElementById("view");
+    if(!v)return;
+    v.innerHTML=f();
+
+    v.querySelectorAll("[data-f]").forEach(function(b){
+      b.onclick=function(){
+        pauseTour();
+        S.fix[+b.dataset.f]=true;
+        S.highlightIdx=+b.dataset.f;
+        draw();
+      };
+    });
+
+    var q=function(id,fn){
+      var e=document.getElementById(id);
+      if(e)e.onclick=function(){pauseTour();fn();draw();};
+    };
+
+    q("dr",function(){S.drift=true;S.driftResolved=false;});
+    q("drFix",function(){S.driftResolved=true;});
+    q("rp",function(){S.replay++;});
+    q("sv",function(){S.saved=true;});
+    q("as",function(){S.assump=!S.assump;});
+    q("rst0",function(){S.fix=[false,false,false,false];S.highlightIdx=-1;});
+    q("rst1",function(){S.drift=false;S.driftResolved=false;});
+    q("rst2",function(){S.replay=-1;S.saved=false;});
+
+    var cp0=document.getElementById("cp0");
+    if(cp0)cp0.onclick=function(){
       pauseTour();
+      copyText("Pre-Go-Live Sandbox Report (Meridian Retail - Synthetic): 4/4 policy conflicts resolved (100% readiness). Fixes validated for Payroll split-tunnel exception, 14 file-sharing apps monitor-only, HR DLP rule exclusion, and Contractor web policy isolation.");
+    };
+
+    var cp3=document.getElementById("cp3");
+    if(cp3)cp3.onclick=function(){
+      pauseTour();
+      copyText("Quarterly Value Readout (Synthetic): 2,180 risky uploads blocked | ~310 hrs analyst triage time saved | 91% licensed seats actively protected. Expansion preview: ~640 additional events flagged in 30-day traffic simulation.");
+    };
+  }
+
+  function bindControls(){
+    var tPlay=document.getElementById("btnTogglePlay");
+    var tPrev=document.getElementById("btnPrevStep");
+    var tNext=document.getElementById("btnNextStep");
+    var tRestart=document.getElementById("btnRestartTour");
+    var tSpeed=document.getElementById("selSpeed");
+
+    if(tPlay)tPlay.onclick=function(){if(isPlaying)pauseTour();else resumeTour();};
+    if(tPrev)tPrev.onclick=function(){pauseTour();applyTourStep(tourIdx-1);};
+    if(tNext)tNext.onclick=function(){pauseTour();applyTourStep(tourIdx+1);};
+    if(tRestart)tRestart.onclick=function(){applyTourStep(0);resumeTour();};
+    if(tSpeed)tSpeed.onchange=function(e){
+      stepDelay=Number(e.target.value)||2600;
+      if(isPlaying)startTourTimer();
+    };
+  }
+
+  function init(){
+    bindControls();
+    var hash=(location.hash||"").replace("#","");
+    var hashIdx=tabSlugs.indexOf(hash);
+    if(hashIdx>=0){
+      isPlaying=false;
+      S.tab=hashIdx;
+      draw();
+      updateTourUI();
     }else{
+      applyTourStep(0);
       startTourTimer();
     }
+  }
+
+  if(document.readyState==="loading"){
+    document.addEventListener("DOMContentLoaded",init);
+  }else{
+    init();
   }
 })();
 </script>
